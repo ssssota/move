@@ -5,6 +5,13 @@ accepted = [
     "BSD-2-Clause",
     "BSD-3-Clause",
     "Unicode-DFS-2016",
+    "Unicode-3.0",
+    "0BSD",
+    "CC0-1.0",
+    "CDLA-Permissive-2.0",
+    "ISC",
+    "NCSA",
+    "Zlib",
     "Apache-2.0 WITH LLVM-exception"
 ]
 ignore-build-dependencies = true

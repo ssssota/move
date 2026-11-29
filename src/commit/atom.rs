@@ -1,5 +1,5 @@
 use super::utils;
-use crate::commands::result::Result;
+use crate::Result;
 use chrono::{offset::TimeZone, DateTime, Local, TimeDelta, Utc};
 use std::{
     io::{Read, Seek, SeekFrom},
@@ -28,7 +28,7 @@ fn seek_to(reader: &mut (impl Read + Seek), fourcc: [u8; 4]) -> Result<Head> {
         }
         reader
             .seek(SeekFrom::Current(head.length as i64))
-            .map_err(|e| format!("Failed to seek: {}", e.to_string()))?;
+            .map_err(|e| format!("Failed to seek: {e}"))?;
     }
 }
 
@@ -65,17 +65,15 @@ struct Head {
     fourcc: [u8; 4],
 }
 fn read_head(reader: &mut (impl Read + Seek)) -> Result<Head> {
-    let length = utils::read32(reader)
-        .map_err(|e| format!("Failed to read atom head: {}", e.to_string()))?
-        as u64;
+    let length =
+        utils::read32(reader).map_err(|e| format!("Failed to read atom head: {e}"))? as u64;
     let mut fourcc = [0u8; 4];
     reader
         .read_exact(&mut fourcc)
-        .map_err(|e| format!("Failed to read atom head: {}", e.to_string()))?;
+        .map_err(|e| format!("Failed to read atom head: {e}"))?;
     if length == 1 {
         // Extended size
-        let length = utils::read64(reader)
-            .map_err(|e| format!("Failed to read atom head: {}", e.to_string()))?;
+        let length = utils::read64(reader).map_err(|e| format!("Failed to read atom head: {e}"))?;
         return Ok(Head {
             length: length - 16,
             fourcc,

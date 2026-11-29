@@ -1,3 +1,33 @@
-[workspace]
-members = ["src-tauri"]
-resolver = "2"
+[package]
+name = "move"
+version = "0.0.1"
+edition = "2021"
+description = "Organize images and other files by date"
+
+[dependencies]
+async-channel = "2"
+chrono = "0.4.35"
+dirs = "6"
+gpui = "0.2.2"
+gpui-component = "0.5.1"
+kamadak-exif = "0.5.5"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+semver = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+walkdir = "2.5.0"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+gpui = { version = "0.2.2", features = ["runtime_shaders"] }
+libc = "0.2"
+
+[package.metadata.packager]
+product-name = "move"
+publisher = "ssssota"
+identifier = "dev.ssssota.move"
+icons = ["assets/icon.icns", "assets/icon.ico", "assets/icon.png"]
+out-dir = "dist"
+
+[package.metadata.packager.nsis]
+installer-icon = "assets/icon.ico"

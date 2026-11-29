@@ -1,4 +1,3 @@
-node_modules
-target
-dist
-public/licenses.html
+/target/
+/dist/
+/assets/licenses.txt
