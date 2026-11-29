@@ -5,6 +5,9 @@ on:
     tags:
       - 'v*'
 
+permissions:
+  contents: read
+
 jobs:
   build:
     strategy:
@@ -77,6 +80,9 @@ jobs:
   draft:
     needs: build
     runs-on: ubuntu-latest
+    concurrency:
+      group: release-draft-${{ github.ref }}
+      cancel-in-progress: false
     permissions:
       contents: write
     steps:
@@ -85,9 +91,24 @@ jobs:
           pattern: move-*
           merge-multiple: true
           path: dist
-      - name: Create draft release
+      - name: Create or update draft release
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG_NAME: ${{ github.ref_name }}
-        run: gh release create "$TAG_NAME" dist/* --verify-tag --draft --title "move $TAG_NAME" --generate-notes
+        run: |
+          release_state=$(
+            gh api --paginate "repos/$GH_REPO/releases?per_page=100" |
+              jq -sr --arg tag "$TAG_NAME" '
+                map(.[] | select(.tag_name == $tag)) |
+                if any(.[]; .draft == false) then "published"
+                elif length > 0 then "draft"
+                else "missing" end'
+          )
+
+          case "$release_state" in
+            published) echo "Release $TAG_NAME is already published." ;;
+            draft) gh release upload "$TAG_NAME" dist/* --clobber ;;
+            missing) gh release create "$TAG_NAME" dist/* --verify-tag --draft --title "move $TAG_NAME" --generate-notes ;;
+          esac

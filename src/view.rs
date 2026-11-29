@@ -125,6 +125,9 @@ impl MoveView {
     }
 
     fn pick_folder(&mut self, folder: Folder, cx: &mut Context<Self>) {
+        if self.busy {
+            return;
+        }
         self.busy = true;
         cx.notify();
         let result = cx.prompt_for_paths(PathPromptOptions {
@@ -156,6 +159,9 @@ impl MoveView {
     }
 
     fn start_move(&mut self, cx: &mut Context<Self>) {
+        if self.busy {
+            return;
+        }
         let source = self.config.source.clone();
         let target = self.config.target.clone();
         let pattern = self.config.pattern.clone();

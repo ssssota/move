@@ -19,6 +19,12 @@ cargo test --locked
 
 ## Package a release
 
+On Windows, GPUI needs `fxc.exe` to build release shaders. If the compiler is missing from `PATH`, set `GPUI_FXC_PATH` to its full path before running the release build. In PowerShell, substitute your installed Windows SDK version if it differs:
+
+```powershell
+$env:GPUI_FXC_PATH = "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.0.22621.0\x64\fxc.exe"
+```
+
 Generate the notices shown in **Settings → Licenses**, build the release binary, then run cargo-packager for your platform:
 
 ```sh
