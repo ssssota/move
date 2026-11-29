@@ -3431,6 +3431,7 @@ dependencies = [
  "gpui",
  "gpui-component",
  "kamadak-exif",
+ "libc",
  "reqwest",
  "semver",
  "serde",
