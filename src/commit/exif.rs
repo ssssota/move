@@ -1,4 +1,4 @@
-use crate::commands::result::Result;
+use crate::Result;
 use chrono::{DateTime, Local, NaiveDateTime};
 use std::{io::Seek, path::Path};
 

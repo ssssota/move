@@ -1,45 +1,93 @@
 name: Release
+
 on:
   push:
     tags:
       - 'v*'
 
 jobs:
-  release:
-    permissions:
-      contents: write
+  build:
     strategy:
       fail-fast: false
       matrix:
-        platform: [macos-latest, ubuntu-20.04, windows-latest]
+        include:
+          - platform: macos-latest
+            format: dmg
+          - platform: windows-latest
+            format: nsis
     runs-on: ${{ matrix.platform }}
 
     steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup
+      - uses: actions/checkout@v4.4.0
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          use-ubuntu: ${{ matrix.platform == 'ubuntu-20.04' }}
-      
-      - name: Set version in tauri.conf.json
-        uses: actions/github-script@v7
+          components: rustfmt, clippy
+      - uses: swatinem/rust-cache@v2.9.3
+
+      - name: Set version from tag
+        shell: bash
         env:
           TAG_NAME: ${{ github.ref_name }}
-        with:
-          script: |
-            const [fs, path] = [require('fs'), require('path')];
-            const version = process.env.TAG_NAME.replace(/^v/, '');
-            const configPath = path.join(process.env.GITHUB_WORKSPACE, 'src-tauri', 'tauri.conf.json');
-            const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-            config.package.version = version;
-            fs.writeFileSync(configPath, JSON.stringify(config));
+        run: |
+          version="${TAG_NAME#v}"
+          python - "$version" <<'PY'
+          import pathlib
+          import re
+          import sys
 
-      - name: Build the app
-        uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          for filename in ("Cargo.toml", "Cargo.lock"):
+              path = pathlib.Path(filename)
+              text, count = re.subn(
+                  r'(^name = "move"\nversion = ")[^"]+',
+                  lambda match: match[1] + sys.argv[1],
+                  path.read_text(),
+                  count=1,
+                  flags=re.MULTILINE,
+              )
+              assert count == 1, filename
+              path.write_text(text)
+          PY
+
+      - name: Generate third-party licenses
+        run: |
+          cargo install --locked cargo-about --version 0.9.3 --features cli
+          cargo about generate --locked -o assets/licenses.txt about.hbs
+
+      - name: Locate the Windows shader compiler
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $sdk = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits/10/bin'
+          $fxc = Get-ChildItem "$sdk/*/x64/fxc.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $fxc) { throw 'fxc.exe is missing from the Windows SDK' }
+          "GPUI_FXC_PATH=$($fxc.FullName)" >> $env:GITHUB_ENV
+
+      - name: Package
+        run: |
+          cargo build --release --locked
+          cargo install --locked cargo-packager --version 0.11.8
+          cargo packager --release --formats ${{ matrix.format }}
+
+      - uses: actions/upload-artifact@v4.6.2
         with:
-          tagName: ${{ github.ref_name }} # This only works if your workflow triggers on new tags.
-          releaseName: 'move v__VERSION__' # tauri-action replaces \_\_VERSION\_\_ with the app version.
-          releaseBody: 'See the assets to download and install this version.'
-          releaseDraft: true
-          prerelease: false
+          name: move-${{ matrix.platform }}
+          path: dist/*.${{ matrix.format == 'nsis' && 'exe' || matrix.format }}
+          if-no-files-found: error
+
+  draft:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4.3.0
+        with:
+          pattern: move-*
+          merge-multiple: true
+          path: dist
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: gh release create "$TAG_NAME" dist/* --verify-tag --draft --title "move $TAG_NAME" --generate-notes
